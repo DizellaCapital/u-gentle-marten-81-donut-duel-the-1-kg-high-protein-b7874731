@@ -13,6 +13,35 @@ Dough total 1880 g -> 26 rings at 70 g each.
 import os
 import sys
 
+# Baker's percentages on 1000 g flour (grams), verified against the recipe.
+BAKERS_PCT = {
+    "flour": 1000,
+    "yeast": 12,    # 1.2%
+    "sugar": 120,   # 12%
+    "salt": 18,     # 1.8%
+    "eggs": 150,    # 15%
+    "milk": 480,    # 48%
+    "butter": 100,  # 10%
+}
+
+
+def check_bakers_pct():
+    """Verify the recipe amounts match the documented baker's percentages.
+
+    Guards against a typo in the recipe text: hydration (milk + eggs)
+    must be 63% of flour weight and the dough total must be 1880 g.
+    """
+    flour = BAKERS_PCT["flour"]
+    hydration = (BAKERS_PCT["milk"] + BAKERS_PCT["eggs"]) / flour
+    if abs(hydration - 0.63) > 1e-9:
+        raise ValueError("hydration is %.3f, expected 0.63" % hydration)
+    total = sum(BAKERS_PCT.values())
+    if total != 1880:
+        raise ValueError("dough total is %d g, expected 1880 g" % total)
+    for name, grams in BAKERS_PCT.items():
+        if name != "flour" and str(grams) not in ENTRY:
+            raise ValueError("amount %d g for %s missing from entry" % (grams, name))
+
 ENTRY = (
     "Fresh from the fryer: golden rings, crisp shell, cloud-soft crumb. Makes 26.\n"
     "\n"
@@ -37,27 +66,28 @@ ENTRY = (
 )
 
 
-def validate(text: str) -> str:
+def validate(text):
     """Enforce the sealed gate from RULES: 1-1000 chars, not only whitespace."""
     if not 1 <= len(text) <= 1000:
-        raise ValueError(f"entry is {len(text)} chars, must be 1-1000")
+        raise ValueError("entry is %d chars, must be 1-1000" % len(text))
     if not text.strip():
         raise ValueError("entry must not be only whitespace")
     return text
 
 
-def main() -> int:
+def main():
+    check_bakers_pct()
     text = validate(ENTRY)
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
-    with open(path, "rb") as f:
-        written = f.read().decode("utf-8")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    with open(path, "rb") as handle:
+        written = handle.read().decode("utf-8")
     if written != text:
         raise ValueError("written entry.txt does not match ENTRY")
-    print(f"wrote {path}: {len(text)} chars")
+    print("wrote %s: %d chars" % (path, len(text)))
     return 0
 
 
